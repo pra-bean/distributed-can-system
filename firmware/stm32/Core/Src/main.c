@@ -122,23 +122,10 @@ int main(void)
   txHeader.RTR = CAN_RTR_DATA;
   txHeader.DLC = 4;
 
-  if (HAL_CAN_AddTxMessage(&hcan1, &txHeader, txData, &txMailbox) != HAL_OK){
-	  Error_Handler();
-  }
-
-  CAN_RxHeaderTypeDef rxHeader = {0};
-  uint8_t rxData[8] = {0};
-
-  uint32_t start = HAL_GetTick();
-
-  while (HAL_CAN_GetRxFifoFillLevel(&hcan1, CAN_RX_FIFO0) == 0){
-	  if (HAL_GetTick() - start >= 100){
-		  Error_Handler();
-	  }
-  }
- if (HAL_CAN_GetRxMessage(&hcan1, CAN_RX_FIFO0, &rxHeader, rxData) != HAL_OK){
-	  Error_Handler();
-  }
+  volatile uint32_t txQueuedCount = 0;
+  volatile uint32_t txQueueFailCount = 0;
+  volatile uint32_t canErrorStatus = 0;
+  volatile uint32_t canESR = 0;
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -148,6 +135,32 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+	  if (HAL_CAN_GetTxMailboxesFreeLevel(&hcan1) > 0)
+	  {
+	      if (HAL_CAN_AddTxMessage(&hcan1,
+	                              &txHeader,
+	                              txData,
+	                              &txMailbox) == HAL_OK)
+	      {
+	          txQueuedCount++;
+
+	          HAL_GPIO_TogglePin(GPIOD, LD4_Pin);
+	      }
+	      else
+	      {
+	          txQueueFailCount++;
+	      }
+	  }
+	  else
+	  {
+	      txQueueFailCount++;
+	  }
+
+	  HAL_Delay(1000);
+
+	  canErrorStatus = HAL_CAN_GetError(&hcan1);
+	  canESR = CAN1->ESR;
+
   }
   /* USER CODE END 3 */
 }
@@ -215,14 +228,14 @@ static void MX_CAN1_Init(void)
   /* USER CODE END CAN1_Init 1 */
   hcan1.Instance = CAN1;
   hcan1.Init.Prescaler = 6;
-  hcan1.Init.Mode = CAN_MODE_LOOPBACK;
+  hcan1.Init.Mode = CAN_MODE_NORMAL;
   hcan1.Init.SyncJumpWidth = CAN_SJW_1TQ;
   hcan1.Init.TimeSeg1 = CAN_BS1_11TQ;
   hcan1.Init.TimeSeg2 = CAN_BS2_2TQ;
   hcan1.Init.TimeTriggeredMode = DISABLE;
-  hcan1.Init.AutoBusOff = DISABLE;
+  hcan1.Init.AutoBusOff = ENABLE;
   hcan1.Init.AutoWakeUp = DISABLE;
-  hcan1.Init.AutoRetransmission = DISABLE;
+  hcan1.Init.AutoRetransmission = ENABLE;
   hcan1.Init.ReceiveFifoLocked = DISABLE;
   hcan1.Init.TransmitFifoPriority = DISABLE;
   if (HAL_CAN_Init(&hcan1) != HAL_OK)

@@ -12,52 +12,45 @@ void setup() {
     while(1);
   }
 
-  if (CAN0.setMode(MCP_LOOPBACK) != CAN_OK){
-    Serial.println("Loopback configuration failed");
+  if (CAN0.setMode(MCP_NORMAL) != CAN_OK){
+    Serial.println("Normal mode configuration failed");
     while(1);
   }
 
-  Serial.println("MCP2515 initialized successfully");
+  Serial.println("MCP2515 receiver ready");
 }
 
 void loop() {
-  // put your main code here, to run repeatedly:
-  byte txData[4] = {0xDE, 0xAD, 0xBE, 0xEF};
-
-  if (CAN0.sendMsgBuf(0x123, 0, 4, txData) != CAN_OK){
-    Serial.println("Transmission failed");
-    delay(1000);
-    return;
-  }
 
   unsigned long rxId;
   byte len;
   byte rxData[8];
 
-  unsigned long start = millis();
+  if (CAN0.checkReceive() == CAN_MSGAVAIL){
 
-  while(CAN0.checkReceive() != CAN_MSGAVAIL){
-    if (millis() - start >= 100){
-      Serial.println("Reception timeout");
-      delay(1000);
-      return;
+    if (CAN0.readMsgBuf(&rxId, &len, rxData) == CAN_OK){
+
+      Serial.print("ID: 0x");
+      Serial.print(rxId, HEX);
+
+      Serial.print(" | DLC: ");
+      Serial.print(len);
+
+      Serial.print(" | Data: ");
+
+      for (byte i = 0; i < len; i++){
+        if (rxData[i] < 0x10){
+          Serial.print("0");
+        }
+
+        Serial.print(rxData[i], HEX);
+        Serial.print(" ");
+      }
+
+      Serial.println();
+    }
+    else {
+      Serial.println("Reception failed");
     }
   }
-  if (CAN0.readMsgBuf(&rxId, &len, rxData) == CAN_OK){
-    Serial.print("ID: 0x");
-    Serial.print(rxId, HEX);
-    Serial.print(" | DLC: ");
-    Serial.print(len);
-    Serial.print(" | Data: ");
-
-    for (byte i = 0; i < len; i++){
-      Serial.print(rxData[i], HEX);
-      Serial.print(" ");
-    }
-    Serial.println();
-  }
-  else {
-    Serial.println("Reception failed");
-  }
-  delay(1000);
 }
